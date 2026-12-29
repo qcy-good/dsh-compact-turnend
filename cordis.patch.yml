@@ -1,7 +1,7 @@
-# Mount the dsh-compact-once bundle in this profile.
+# Mount the dsh-compact-turnend bundle in this profile.
 - insert:
-    - id: dsh-compact-once
-      name: dsh-compact-once
+    - id: dsh-compact-turnend
+      name: dsh-compact-turnend
       config:
         enabled: true
         triggerRatio: 0.6

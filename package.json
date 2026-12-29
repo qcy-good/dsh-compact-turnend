@@ -1,6 +1,6 @@
 {
-  "name": "dsh-compact-once",
-  "version": "0.1.0",
+  "name": "dsh-compact-turnend",
+  "version": "0.2.0",
   "type": "module",
   "description": "把剪枝和摘要合成一次事务：在模型请求前的 pre-step 先剪枝，再按官方口径保留尾巴并摘要老区间，省掉独立剪枝的缓存重建；生产实测 635,892→171,318 tokens，组合实测 441,918→226,498。",
   "keywords": [
@@ -15,11 +15,11 @@
   "author": "qcy-good",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/qcy-good/dsh-compact-once.git"
+    "url": "git+https://github.com/qcy-good/dsh-compact-turnend.git"
   },
-  "homepage": "https://github.com/qcy-good/dsh-compact-once#readme",
+  "homepage": "https://github.com/qcy-good/dsh-compact-turnend#readme",
   "bugs": {
-    "url": "https://github.com/qcy-good/dsh-compact-once/issues"
+    "url": "https://github.com/qcy-good/dsh-compact-turnend/issues"
   },
   "exports": {
     ".": "./index.js"

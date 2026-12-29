@@ -1,4 +1,4 @@
-# dsh-compact-once
+# dsh-compact-turnend
 
 一次压缩：把「剪枝」和「摘要」放进同一次事务，只付一次缓存重建。
 
@@ -9,7 +9,7 @@
 - **组合实测**（`triggerRatio 0.1` 强制触发）：441,918 → 226,498 tokens，约 24 秒完成。
 - **保留口径与内置一致**：`retainRatio × (contextWindow − reservedCompletionTokens)`，当前 0.16 → 126,812 tokens，不额外牺牲尾部上下文。
 - **抢在内置之前**：`agent/pre-step` 上 `{ prepend: true }`，单步内冲过内置阈值也能先被接住；内置随后看到压力已降，不再剪枝。
-- **可观测、可关闭**：`dryRun` 只计算；`debug` 写 `~/.dsh/dsh-compact-once.log`；失败不向 Host 抛错。
+- **可观测、可关闭**：`dryRun` 只计算；`debug` 写 `~/.dsh/dsh-compact-turnend.log`；失败不向 Host 抛错。
 
 ## 为什么需要它
 
@@ -51,7 +51,7 @@ retainTokens = retainRatio × (contextWindow − reservedCompletionTokens)
 | `minTotalTokens` | `100000` | 低于此压力不触发 |
 | `cooldownMs` | `60000` | 同一会话两次尝试的最小间隔 |
 | `dryRun` | `false` | 只计算并记录，不剪枝、不摘要 |
-| `debug` | `false` | 决策写入 `~/.dsh/dsh-compact-once.log` |
+| `debug` | `false` | 决策写入 `~/.dsh/dsh-compact-turnend.log` |
 
 ## 安全边界
 
@@ -63,7 +63,7 @@ retainTokens = retainRatio × (contextWindow − reservedCompletionTokens)
 ## 安装
 
 ```text
-dsh plugin add github:qcy-good/dsh-compact-once
+dsh plugin add github:qcy-good/dsh-compact-turnend
 ```
 
 或作为 profile bundle 用本地路径 / `link:` 安装后在 `cordis.patch.yml` 里启用。

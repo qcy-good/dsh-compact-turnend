@@ -1,5 +1,5 @@
 /**
- * dsh-compact-once — Host half.
+ * dsh-compact-turnend — Host half.
  *
  * The built-in pressure path prunes oversized tool results first and only then
  * summarizes when the prune did not bring the context back under the threshold.
@@ -23,11 +23,11 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-export const name = 'dsh-compact-once'
+export const name = 'dsh-compact-turnend'
 export const inject = ['agentPresets', 'tokenMeter', 'llm']
 
 const DSH_HOME = process.env.DSH_HOME || path.join(os.homedir(), '.dsh')
-const LOG_FILE = path.join(DSH_HOME, 'dsh-compact-once.log')
+const LOG_FILE = path.join(DSH_HOME, 'dsh-compact-turnend.log')
 const DEFAULT_RETAIN_RATIO = 0.16
 const MAX_BOUNDARY_RETRIES = 40
 
@@ -45,7 +45,7 @@ export const DEFAULT_CONFIG = {
   cooldownMs: 60000,
   /** Resolve everything and log the decision without touching the session. */
   dryRun: false,
-  /** Append decisions to ~/.dsh/dsh-compact-once.log. */
+  /** Append decisions to ~/.dsh/dsh-compact-turnend.log. */
   debug: false,
 }
 
@@ -168,7 +168,7 @@ async function fallbackPressure(ctx, session) {
   }
 }
 
-async function compactOnce(ctx, agent, config, signal, pressure) {
+async function compactTurnend(ctx, agent, config, signal, pressure) {
   const session = agent.session
   const compaction = ctx.agentPresets.serviceFor(agent, 'compaction')
   if (!compaction || typeof compaction.compactRegion !== 'function') {
@@ -309,7 +309,7 @@ export function apply(ctx, rawConfig) {
             const now = Date.now()
             if ((cooldownUntil.get(session.id) || 0) <= now) {
               cooldownUntil.set(session.id, now + config.cooldownMs)
-              await compactOnce(ctx, agent, config, signal, pressure)
+              await compactTurnend(ctx, agent, config, signal, pressure)
             }
           }
         }

@@ -1,20 +1,20 @@
-# dsh-compact-once · 上架状态
+# dsh-compact-turnend · 上架状态
 
-> 发版机制（三件套、市场判定、PR/CI、凭据坑）唯一源在容器 `..\docs\发版与市场.md`；本文件只记本插件状态与待办。
+> 发版机制（三件套、市场判定、PR/CI、凭据坑）唯一源在容器 `..\doc-container\发版与市场.md`；本文件只记本插件状态与待办。
 
 ## 一、现状
 
 | 项 | 状态 |
 |---|---|
-| 源码仓库 | `https://github.com/qcy-good/dsh-compact-once`（public，`main`，无 LICENSE 文件；package 标 MIT） |
-| 安装态（本机） | `link:C:/Users/Yang/Desktop/DshPlugin/dsh-compact-once` → 市场归为 `linked`，看不到自己的「有新版本」徽标 |
-| 安装串（对外） | `dsh plugin --profile web add github:qcy-good/dsh-compact-once` |
+| 源码仓库 | `https://github.com/qcy-good/dsh-compact-turnend`（public，`main`，无 LICENSE 文件；package 标 MIT） |
+| 安装态（本机） | `link:C:/Users/Yang/Desktop/DshPlugin/dsh-compact-turnend` → 市场归为 `linked`，看不到自己的「有新版本」徽标 |
+| 安装串（对外） | `dsh plugin --profile web add github:qcy-good/dsh-compact-turnend` |
 | 仓库 topic | `dsh-plugin`、`deepseek-harness` |
-| 市场条目 | `data/plugins/qcy-good__dsh-compact-once.yml`（category `usage`），镜像在 `market/` |
-| 收录 PR | `#22598`（**已合并**，2026-12-19 07:00 +08；2026-12-12 19:47 +08 提交；2026-12-18 推分支提交 `a86c7df` 更新 dsh-session-log 条目描述并重新触发检查） |
+| 市场条目 | `data/plugins/qcy-good__dsh-compact-turnend.yml`（category `usage`），镜像在 `market/` |
+| 收录 PR | 原条目 `#22598`（**已合并**，2026-12-19 07:00 +08）；改名 PR（`dsh-compact-once` → `dsh-compact-turnend`，见容器 `doc-container/market/dsh-compact-turnend.md`） |
 | repo-age 窗口 | 建仓 2026-12-12 05:40 +08；最早可提 2026-12-13 07:40 +08（26h 缓冲）；本 PR 在 14h 时提，早于窗口 |
-| 版本说明 | GitHub Release 跟随 `package.json` 的 `version`；当前 v0.1.0（已发） |
-| 市场可见性 | 已上架：官网详情页 `https://awesome-dsh-plugin.com/p/qcy-good/dsh-compact-once/` 200，上游 `data/plugins/qcy-good__dsh-compact-once.yml` 已在 main；本机市场 UI 受 China 区域 npm 目录包（`dsh-plugin-catalog`）日更影响，可能滞后约 1 天（见容器 `docs/坑.md` 第 19 条） |
+| 版本说明 | GitHub Release 跟随 `package.json` 的 `version`；当前 v0.2.0（改名版） |
+| 市场可见性 | 旧条目 `dsh-compact-once` 已上架（PR #22598）；改名 PR 合并后新条目 `dsh-compact-turnend` 生效，旧详情页/旧 URL 301。本机市场 UI 受 China 区域 npm 目录包（`dsh-plugin-catalog`）日更影响，可能滞后约 1 天（见容器 `doc-container/容器坑.md`） |
 | npm | 不发布 |
 
 ## 二、卖点（写进市场条目的口径）
@@ -27,19 +27,19 @@
 
 ## 三、发一版摘要
 
-改 `package.json` 的 `version` → 推 `main` → 建同名 Release（tag `v<version>`，正文写人话）。脚本、40 位 sha、4 KB 上限、24 小时生效延迟都在 `..\docs\发版与市场.md` 第 2 节；本插件 `-Release` 只打本地 tag，推送需手动。
+改 `package.json` 的 `version` → 推 `main` → 建同名 Release（tag `v<version>`，正文写人话）。脚本、40 位 sha、4 KB 上限、24 小时生效延迟都在 `..\doc-container\发版与市场.md` 第 2 节；本插件 `-Release` 只打本地 tag，推送需手动。
 
 ## 四、本插件相关文件
 
 | 文件 | 作用 |
 |---|---|
-| `market/qcy-good__dsh-compact-once.yml` | 上游条目副本（与上游一致，不带注释） |
-| `../docs/market/dsh-compact-once.md` | 市场 PR 正文草稿（容器统一存放） |
+| `market/qcy-good__dsh-compact-turnend.yml` | 上游条目副本（与上游一致，不带注释） |
+| `../doc-container/market/dsh-compact-turnend.md` | 市场 PR 正文草稿（容器统一存放） |
 | `PUBLISHING.md` | 本文件 |
 | `icon.svg` / `assets/` | 暂无；市场 tile 用默认，后续可补 GitHub 托管位图 |
 
 ## 五、待办
 
-- `#22598` 已合并（2026-12-19 07:00 +08），本插件已上架；本机市场若仍看不到条目，等当天 npm 目录包 `dsh-plugin-catalog` 发布后刷新市场页，或把市场设置「下载区域」切到「全球」立即读取官网目录。
-- 下次新插件按 `..\docs\发版与市场.md` 第 3.0/10.0 节排期：决定上架当天建公开仓，`created_at` 满 26 小时后再提 PR，首轮即绿，不依赖 `regate`。
+- 原条目 `#22598` 已合并（2026-12-19 07:00 +08）；改名 PR（`dsh-compact-once` → `dsh-compact-turnend`）见容器 `doc-container/market/dsh-compact-turnend.md`。
+- 下次新插件按 `..\doc-container\发版与市场.md` 第 3.0/10.0 节排期：决定上架当天建公开仓，`created_at` 满 26 小时后再提 PR，首轮即绿，不依赖 `regate`。
 - 图标/截图可选，补的时候市场 tile 用 `icon:`，必须是 GitHub 托管的 png/jpg/webp，不收 svg。

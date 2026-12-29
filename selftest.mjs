@@ -1,5 +1,5 @@
 /**
- * Pure-function self test for dsh-compact-once.
+ * Pure-function self test for dsh-compact-turnend.
  *
  *   node selftest.mjs
  *
