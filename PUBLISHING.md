@@ -11,10 +11,10 @@
 | 安装串（对外） | `dsh plugin --profile web add github:qcy-good/dsh-compact-turnend` |
 | 仓库 topic | `dsh-plugin`、`deepseek-harness` |
 | 市场条目 | `data/plugins/qcy-good__dsh-compact-turnend.yml`（category `usage`），镜像在 `market/` |
-| 收录 PR | 原条目 `#22598`（**已合并**，2026-12-19 07:00 +08）；改名 PR（`dsh-compact-once` → `dsh-compact-turnend`，见容器 `doc-container/market/dsh-compact-turnend.md`） |
+| 收录 PR | 原条目 `#22598`（**已合并**，2026-12-19 07:00 +08）；改名 PR `#27939`（2026-12-29 提交，待合并；`dsh-compact-once` → `dsh-compact-turnend`） |
 | repo-age 窗口 | 建仓 2026-12-12 05:40 +08；最早可提 2026-12-13 07:40 +08（26h 缓冲）；本 PR 在 14h 时提，早于窗口 |
-| 版本说明 | GitHub Release 跟随 `package.json` 的 `version`；当前 v0.2.0（改名版） |
-| 市场可见性 | 旧条目 `dsh-compact-once` 已上架（PR #22598）；改名 PR 合并后新条目 `dsh-compact-turnend` 生效，旧详情页/旧 URL 301。本机市场 UI 受 China 区域 npm 目录包（`dsh-plugin-catalog`）日更影响，可能滞后约 1 天（见容器 `doc-container/容器坑.md`） |
+| 版本说明 | GitHub Release 跟随 `package.json` 的 `version`；当前 v0.2.0（改名版，tag/Release 已建） |
+| 市场可见性 | 旧条目 `dsh-compact-once` 已上架（PR #22598）；改名 PR `#27939` 合并后新条目 `dsh-compact-turnend` 生效，旧详情页/旧 URL 301。本机市场 UI 受 China 区域 npm 目录包（`dsh-plugin-catalog`）日更影响，可能滞后约 1 天（见容器 `doc-container/容器坑.md`） |
 | npm | 不发布 |
 
 ## 二、卖点（写进市场条目的口径）
@@ -40,6 +40,6 @@
 
 ## 五、待办
 
-- 原条目 `#22598` 已合并（2026-12-19 07:00 +08）；改名 PR（`dsh-compact-once` → `dsh-compact-turnend`）见容器 `doc-container/market/dsh-compact-turnend.md`。
+- 原条目 `#22598` 已合并（2026-12-19 07:00 +08）；改名 PR `#27939`（2026-12-29 提交）待合并，合并后新条目 `dsh-compact-turnend` 生效、旧条目 301。
 - 下次新插件按 `..\doc-container\发版与市场.md` 第 3.0/10.0 节排期：决定上架当天建公开仓，`created_at` 满 26 小时后再提 PR，首轮即绿，不依赖 `regate`。
 - 图标/截图可选，补的时候市场 tile 用 `icon:`，必须是 GitHub 托管的 png/jpg/webp，不收 svg。
