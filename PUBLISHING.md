@@ -43,3 +43,8 @@
 - 原条目 `#22598` 已合并（2026-12-19 07:00 +08）；改名 PR `#27939`（2026-12-29 提交）待合并，合并后新条目 `dsh-compact-turnend` 生效、旧条目 301。
 - 下次新插件按 `..\doc-container\发版与市场.md` 第 3.0/10.0 节排期：决定上架当天建公开仓，`created_at` 满 26 小时后再提 PR，首轮即绿，不依赖 `regate`。
 - 图标/截图可选，补的时候市场 tile 用 `icon:`，必须是 GitHub 托管的 png/jpg/webp，不收 svg。
+
+## 六、旧名迁移
+
+- 旧包名 `dsh-compact-once` → 新包名 `dsh-compact-turnend`；市场对 github 安装的旧包没有改名迁移（只能迁移 npm 旧包，且 #22526 尚未合并），旧用户更新后 profile 会同时有新旧两个包。
+- 旧用户请 `dsh plugin remove dsh-compact-once`；README、CHANGELOG v0.2.0、v0.2.0 Release 正文、市场改名 PR #27939 正文均已写明。

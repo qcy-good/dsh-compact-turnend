@@ -67,3 +67,15 @@ dsh plugin add github:qcy-good/dsh-compact-turnend
 ```
 
 或作为 profile bundle 用本地路径 / `link:` 安装后在 `cordis.patch.yml` 里启用。
+
+## 从 dsh-compact-once 迁移
+
+本插件全量改名自 `dsh-compact-once`。改名会改变安装包名；市场目前只为 npm 安装的旧包提供原地改名迁移，github 安装的旧包没有。旧用户更新后，插件页会**同时出现** `dsh-compact-once` 和 `dsh-compact-turnend` 两个插件（两者都在 `agent/pre-step` 上工作，会重复压缩）。
+
+请卸载旧的 `dsh-compact-once`，只保留 `dsh-compact-turnend`：
+
+```text
+dsh plugin remove dsh-compact-once
+```
+
+全新安装用上面的 `dsh plugin add github:qcy-good/dsh-compact-turnend`。
