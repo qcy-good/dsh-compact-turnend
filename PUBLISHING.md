@@ -47,4 +47,4 @@
 ## 六、旧名迁移
 
 - 旧包名 `dsh-compact-once` → 新包名 `dsh-compact-turnend`；市场对 github 安装的旧包没有改名迁移（只能迁移 npm 旧包，且 #22526 尚未合并），旧用户更新后 profile 会同时有新旧两个包。
-- 旧用户请 `dsh plugin remove dsh-compact-once`；README、CHANGELOG v0.2.0、v0.2.0 Release 正文、市场改名 PR #27939 正文均已写明。
+- 旧用户请 `dsh plugin remove dsh-compact-once`；README、v0.2.0 Release 正文、市场改名 PR #27939 正文均已写明。

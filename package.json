@@ -29,8 +29,7 @@
     "selftest.mjs",
     "cordis.patch.yml",
     "locale/*.json",
-    "README.md",
-    "CHANGELOG.md"
+    "README.md"
   ],
   "dsh": {
     "bundle": {
