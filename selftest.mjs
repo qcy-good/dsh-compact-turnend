@@ -1,16 +1,17 @@
 /**
- * Pure-function self test for dsh-compact-turnend.
+ * Self test for dsh-compact-turnend.
  *
  *   node selftest.mjs
  *
  * Covers config normalization, the official retained-tail formula, the trigger
- * predicate, and surface-position range selection. No Host, no session, no
- * network.
+ * predicate, surface-position range selection, guard state, and one handler-level
+ * turn-stopping flow with a mocked Host context. No Host, no session, no network.
  */
 import assert from 'node:assert/strict'
 
 import {
   DEFAULT_CONFIG,
+  apply,
   canAttempt,
   computeRetainTokens,
   consumePendingTurn,
@@ -214,6 +215,65 @@ check('turn-stopping plans one action per turn and 0.4 pending is consumed at id
   reduceGuardEvent(nextTurn, { type: 'turn/start', data: { turn: 2 } })
   assert.equal(nextTurn.lastTurnStoppingTurn, null)
   assert.equal(planTurnEnd(nextTurn, 2, guardBase), 'compact')
+})
+
+async function checkAsync(name, fn) {
+  await fn()
+  passed += 1
+  console.log(`ok ${passed} - ${name}`)
+}
+
+await checkAsync('handler skips turn-stopping during a manual compaction, then resumes after it ends', async () => {
+  const handlers = new Map()
+  let compactNowCalls = 0
+  const pressure = { pressureTokens: 50000, contextWindow: 100000 }
+  const session = { id: 'selftest-session' }
+  const agent = { id: 'selftest-agent', session }
+  const compaction = {
+    config: { retainTail: false, quoteTokens: 32768 },
+    async compactNow() {
+      compactNowCalls += 1
+      return {}
+    },
+  }
+  const ctx = {
+    on(name, fn) {
+      if (!handlers.has(name)) handlers.set(name, [])
+      handlers.get(name).push(fn)
+    },
+    agentPresets: {
+      serviceFor(_agent, name) {
+        return name === 'compaction' ? compaction : undefined
+      },
+    },
+    tokenMeter: {
+      contextPressure() {
+        return pressure
+      },
+    },
+    llm: {},
+  }
+  apply(ctx, {
+    enabled: true,
+    triggerRatio: 0.1,
+    minTotalTokens: 1000,
+    cooldownMs: 0,
+    dryRun: false,
+    debug: false,
+    compat: 'auto',
+  })
+  const emit = async (name, ...args) => {
+    for (const fn of handlers.get(name) ?? []) await fn(...args)
+  }
+
+  await emit('session/event', session, { type: 'compaction/start', data: { turn: null } })
+  await emit('agent/turn-stopping', { agent, turn: 1, signal: new AbortController().signal })
+  assert.equal(compactNowCalls, 0)
+
+  await emit('session/event', session, { type: 'compaction/end', data: { turn: null } })
+  await emit('agent/turn-stopping', { agent, turn: 2, signal: new AbortController().signal })
+  await emit('agent/status', { agent, status: 'idle' })
+  assert.equal(compactNowCalls, 1)
 })
 
 console.log(`\nselftest: ${passed} passed`)
