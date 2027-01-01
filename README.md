@@ -1,64 +1,57 @@
 # dsh-compact-turnend
 
-一次压缩：把「剪枝」和「摘要」放进同一次事务，只付一次缓存重建。
+把压缩推迟到 DSH turn 结束：0.3.x 在 turn 收尾时一次事务完成剪枝+摘要；0.4.x 在 agent idle 后调用官方 `compactNow`。
 
-## 优势
+## 行为
 
-- **一次事务，一次缓存重建**：剪枝造成的缓存失效被摘要的重写吸收，下一次请求只重建一次缓存，而不是“先剪枝失效、再摘要失效”两次。
-- **生产实测**（2026-12-12，`triggerRatio 0.6`）：压缩前 prompt 635,892，压缩后下一次请求 171,318；同一次压缩里 14 条 `compaction/prune` 遮挡 79,152 tokens，随后 `compaction/summary` 遮挡 354,635 tokens / 410 条。60.6% 触发，远低于内置 727,040（69.3%）。
-- **组合实测**（`triggerRatio 0.1` 强制触发）：441,918 → 226,498 tokens，约 24 秒完成。
-- **保留口径与内置一致**：`retainRatio × (contextWindow − reservedCompletionTokens)`，当前 0.16 → 126,812 tokens，不额外牺牲尾部上下文。
-- **抢在内置之前**：`agent/pre-step` 上 `{ prepend: true }`，单步内冲过内置阈值也能先被接住；内置随后看到压力已降，不再剪枝。
-- **可观测、可关闭**：`dryRun` 只计算；`debug` 写 `~/.dsh/dsh-compact-turnend.log`；失败不向 Host 抛错。
+### 0.3.x
 
-## 为什么需要它
+- 监听 `agent/turn-stopping`，此时回合仍打开，满足 `compactRegion` 的要求；
+- 先 `pruneSession`，再按官方口径计算保留尾巴，`proposeRange` 选旧范围，`compactRegion` 摘要；
+- 保留公式：`retainTokens = retainRatio × (contextWindow − reservedCompletionTokens)`；
+- 边界被拒时递减 `endIdx` 重试，不留下半截压缩。
 
-DSH 内置的压缩路径在上下文达到压力阈值时，先剪掉超大的工具结果，**只有剪完仍然超阈值才摘要**。如果被剪的结果位于 prompt 前部，剪枝会让缓存从那里失效，紧接着的摘要又重写一遍——一次逻辑压缩付了两次缓存未命中。
+### 0.4.x
 
-本插件在每一步的 **pre-step**（模型请求之前、回合仍打开）完成一次事务：
+- `agent/turn-stopping` 只记录 pending；
+- `agent/status === 'idle'` 后调用官方 `compactNow`；
+- 官方选范围、检查点替换、引用近期对话；插件不剪枝、不选范围；
+- 配置含 `retainTail` / `quoteTokens` 时自动选择 0.4 路径，也可用 `compat` 强制。
 
-1. 先剪枝（`toolResultPruner.pruneSession`）；
-2. 重新测量，按**官方口径**算出保留尾巴；
-3. 对更老的区间做一次 `compactRegion` 摘要。
+### 两版共同
 
-剪枝造成的缓存失效被摘要的重写吸收，下一次请求只重建一次缓存。
+- 本回合已有官方压缩尝试（成功或失败）时跳过；
+- 中止/出错的回合不补压；
+- 子代理跳过；每 session 有进行中压缩、每回合一次和冷却守卫；
+- 手动 `/compact`（`turn === null`）不记作官方尝试，但正在运行时本回合跳过；
+- `dryRun` 只记录，`debug` 写 `~/.dsh/dsh-compact-turnend.log`。
 
-## 触发条件
+## 阈值
 
-- 挂钩 `agent/pre-step`，并以 `{ prepend: true }` 抢在 `compaction-basic` 的 pre-step 监听器之前；
-- `pressureTokens / contextWindow >= triggerRatio`（默认 0.6）；
-- 没有进行中的压缩、冷却已过、存在安全区间；
-- 因为先于内置监听器执行，单步内冲过内置阈值的情况也会被本插件接住，内置路径随后看到压力已降，不再剪枝。
-
-## 保留口径（与官方一致）
-
-```
-retainTokens = retainRatio × (contextWindow − reservedCompletionTokens)
-```
-
-- `retainRatio` 优先读 live `compaction` 服务的配置（当前 0.16）；
-- 当前模型示例：窗口 1,048,576、请求 maxTokens 256,000 → 消息预算 792,576 → 保留 **126,812** token；内置阈值 **727,040**；
-- 可用 `retainRatio` 或绝对 `retainTokens` 覆盖。
+- 插件默认 `triggerRatio: 0.6`，官方 0.3 默认 0.8、0.4 默认 0.9；
+- 插件只在回合末判断；若回合中途压力已越过官方阈值，官方会先压缩，插件按守卫跳过。要更彻底地推迟，需要调高官方 `compaction-basic.thresholdRatio`。
 
 ## 配置
 
 | key | 默认 | 说明 |
 |---|---|---|
 | `enabled` | `true` | 总开关 |
-| `triggerRatio` | `0.6` | 达到窗口的多少比例时在轮边界触发 |
-| `retainRatio` | `null` | `null` 用 live compaction 配置；否则 0.01–0.9 |
-| `retainTokens` | `null` | 绝对保留量覆盖 |
-| `minTotalTokens` | `100000` | 低于此压力不触发 |
-| `cooldownMs` | `60000` | 同一会话两次尝试的最小间隔 |
+| `triggerRatio` | `0.6` | 压力比例，0.1–0.95 |
+| `retainRatio` | `null` | 0.3 专用；`null` 用 live compaction 配置 |
+| `retainTokens` | `null` | 0.3 专用；绝对保留量 |
+| `minTotalTokens` | `100000` | 低于此值不压 |
+| `cooldownMs` | `60000` | 同一 session 两次尝试的最小间隔 |
 | `dryRun` | `false` | 只计算并记录，不剪枝、不摘要 |
 | `debug` | `false` | 决策写入 `~/.dsh/dsh-compact-turnend.log` |
+| `compat` | `auto` | `auto` / `0.3` / `0.4`；强制值仅调试/验证 |
 
 ## 安全边界
 
 - 所有失败只记录日志，不向 Host 抛错；
-- 挂钩的是会被 await 的 `agent/pre-step`，压缩在模型请求之前完成，不额外占用 maintenance；
-- `compactRegion` 的工具配对校验发生在摘要之前，边界被拒时向前挪一个节点重试，不会留下半截压缩；
-- `dryRun` 不调用剪枝、不调用摘要。
+- 0.3 的 `agent/turn-stopping` 会阻塞 turn 关闭；0.4 的 idle `compactNow` 会阻塞下一回合入场——等待从“任务中途”挪到“任务收尾/下一次入场”，不是消除压缩耗时；
+- 98 秒延时的根因是摘要沿用路由的 `reasoningEffort`，本插件不解决；
+- 0.4 路径按官方 `compactNow` API 实现，需要在 0.4 环境验证后再发布；
+- 官方压缩失败若没有 `compaction/end`，压缩锁可能保持，需要查看日志并人工/会话恢复。
 
 ## 安装
 
@@ -70,9 +63,7 @@ dsh plugin add github:qcy-good/dsh-compact-turnend
 
 ## 从 dsh-compact-once 迁移
 
-本插件全量改名自 `dsh-compact-once`。改名会改变安装包名；市场目前只为 npm 安装的旧包提供原地改名迁移，github 安装的旧包没有。旧用户更新后，插件页会**同时出现** `dsh-compact-once` 和 `dsh-compact-turnend` 两个插件（两者都在 `agent/pre-step` 上工作，会重复压缩）。
-
-请卸载旧的 `dsh-compact-once`，只保留 `dsh-compact-turnend`：
+本插件全量改名自 `dsh-compact-once`。旧包在 `agent/pre-step` 工作，新插件在 turn end 工作；同时保留两者会让旧包 pre-step 继续触发，请卸载旧包：
 
 ```text
 dsh plugin remove dsh-compact-once

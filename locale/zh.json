@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "一次压缩",
-    "description": "把剪枝和摘要合成一次事务：在模型请求前的 pre-step 先剪枝，再按官方口径保留尾巴并摘要老区间，省掉独立剪枝的缓存重建；生产实测 635,892→171,318 tokens，组合实测 441,918→226,498。"
+    "title": "回合末压缩",
+    "description": "把上下文压缩推迟到 DSH turn 结束：0.3 在回合收尾剪枝并摘要，0.4 在 idle 时调用官方 compactNow；支持守卫、dryRun/debug 与 compat。"
   }
 }

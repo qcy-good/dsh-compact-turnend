@@ -11,3 +11,4 @@
         cooldownMs: 60000
         dryRun: false
         debug: false
+        compat: auto

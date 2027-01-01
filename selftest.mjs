@@ -11,9 +11,15 @@ import assert from 'node:assert/strict'
 
 import {
   DEFAULT_CONFIG,
+  canAttempt,
   computeRetainTokens,
+  consumePendingTurn,
+  createGuardState,
   normalizeConfig,
+  planTurnEnd,
   proposeRange,
+  reduceGuardEvent,
+  selectCompat,
   shouldCompact,
 } from './index.js'
 
@@ -113,6 +119,101 @@ check('range rejects invalid budgets and surfaces', () => {
 check('missing node tokens count as zero', () => {
   const blank = surface.map((seq) => ({ seq }))
   assert.equal(proposeRange(surface, blank, 100, true), null)
+})
+
+check('compat defaults and normalization', () => {
+  assert.equal(normalizeConfig({}).compat, 'auto')
+  assert.equal(normalizeConfig({ compat: '0.4' }).compat, '0.4')
+  assert.equal(normalizeConfig({ compat: '0.3' }).compat, '0.3')
+  assert.equal(normalizeConfig({ compat: 'bad' }).compat, 'auto')
+})
+
+check('compat selection uses the live compaction config shape', () => {
+  assert.equal(selectCompat('auto', { retainRatio: 0.16 }), '0.3')
+  assert.equal(selectCompat('auto', { retainTail: false, quoteTokens: 32768 }), '0.4')
+  assert.equal(selectCompat('auto', { quoteTokens: 1 }), '0.4')
+  assert.equal(selectCompat('0.3', { retainTail: false }), '0.3')
+  assert.equal(selectCompat('0.4', { retainRatio: 0.16 }), '0.4')
+})
+
+const guardBase = {
+  enabled: true,
+  isSubagent: false,
+  pressureTokens: 650000,
+  contextWindow: 1048576,
+  minTotalTokens: 100000,
+  ratio: 0.6,
+  now: 1000,
+}
+
+check('guard blocks active, official, plugin and cooldown attempts', () => {
+  const state = createGuardState()
+  assert.equal(canAttempt(state, guardBase), true)
+  state.compactionActive = true
+  assert.equal(canAttempt(state, guardBase), false)
+  state.compactionActive = false
+  state.officialAttemptedThisTurn = true
+  assert.equal(canAttempt(state, guardBase), false)
+  state.officialAttemptedThisTurn = false
+  state.pluginAttemptedThisTurn = true
+  assert.equal(canAttempt(state, guardBase), false)
+  state.pluginAttemptedThisTurn = false
+  state.cooldownUntil = 1001
+  assert.equal(canAttempt(state, guardBase), false)
+  state.cooldownUntil = 0
+  assert.equal(canAttempt(state, { ...guardBase, isSubagent: true }), false)
+  assert.equal(canAttempt(state, { ...guardBase, pressureTokens: 1000 }), false)
+})
+
+check('guard separates official, manual and plugin compactions', () => {
+  const official = createGuardState()
+  reduceGuardEvent(official, { type: 'compaction/start', data: { turn: 3 } })
+  assert.equal(official.compactionActive, true)
+  assert.equal(official.officialAttemptedThisTurn, true)
+  reduceGuardEvent(official, { type: 'compaction/end', data: { turn: 3, error: 'boom' } })
+  assert.equal(official.compactionActive, false)
+  assert.equal(official.officialFailedThisTurn, true)
+  assert.equal(canAttempt(official, guardBase), false)
+  reduceGuardEvent(official, { type: 'turn/start', data: { turn: 4 } })
+  assert.equal(official.officialAttemptedThisTurn, false)
+  assert.equal(official.officialFailedThisTurn, false)
+  assert.equal(canAttempt(official, guardBase), true)
+
+  const manual = createGuardState()
+  reduceGuardEvent(manual, { type: 'compaction/start', data: { turn: null } })
+  assert.equal(manual.officialAttemptedThisTurn, false)
+  assert.equal(manual.compactionActive, true)
+  reduceGuardEvent(manual, { type: 'compaction/end', data: { turn: null, error: 'boom' } })
+  assert.equal(manual.compactionActive, false)
+  assert.equal(manual.officialFailedThisTurn, false)
+  assert.equal(canAttempt(manual, guardBase), true)
+
+  const plugin = createGuardState()
+  plugin.pluginCompacting = true
+  reduceGuardEvent(plugin, { type: 'compaction/start', data: { turn: 5 } })
+  assert.equal(plugin.officialAttemptedThisTurn, false)
+  reduceGuardEvent(plugin, { type: 'compaction/end', data: { turn: 5, error: 'boom' } })
+  assert.equal(plugin.officialFailedThisTurn, false)
+})
+
+check('turn-stopping plans one action per turn and 0.4 pending is consumed at idle', () => {
+  const direct = createGuardState()
+  assert.equal(planTurnEnd(direct, 1, guardBase), 'compact')
+  assert.equal(planTurnEnd(direct, 1, guardBase), 'none')
+
+  const pending = createGuardState()
+  assert.equal(planTurnEnd(pending, 7, { ...guardBase, compat: '0.4' }), 'pending')
+  assert.equal(pending.pendingTaskEnd, true)
+  assert.equal(planTurnEnd(pending, 7, { ...guardBase, compat: '0.4' }), 'none')
+  assert.equal(consumePendingTurn(pending), 7)
+  assert.equal(pending.pendingTaskEnd, false)
+  assert.equal(consumePendingTurn(pending), null)
+
+  const nextTurn = createGuardState()
+  nextTurn.lastTurnStoppingTurn = 1
+  reduceGuardEvent(nextTurn, { type: 'turn/start', data: { turn: 2 } })
+  assert.equal(nextTurn.lastTurnStoppingTurn, null)
+  assert.equal(planTurnEnd(nextTurn, 2, guardBase), 'compact')
 })
 
 console.log(`\nselftest: ${passed} passed`)

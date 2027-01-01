@@ -1,21 +1,14 @@
 /**
  * dsh-compact-turnend — Host half.
  *
- * The built-in pressure path prunes oversized tool results first and only then
- * summarizes when the prune did not bring the context back under the threshold.
- * When the pruned result sits early in the prompt, that first step rewrites the
- * cached prefix and the following summary rewrites it again: two cache misses
- * for one logical compaction.
+ * Compaction is deferred to the end of a DSH turn. On 0.3.x the serial
+ * `agent/turn-stopping` event is still inside the open turn, so this plugin can
+ * prune first and then compact the older range with the official retained tail.
+ * On 0.4.x `turn-stopping` only marks the turn pending; after `agent/status`
+ * reaches `idle`, the official `compactNow` handles range selection, checkpoint
+ * replacement and recent-message quoting without plugin-side pruning.
  *
- * This plugin runs one transaction before that path can fire. It hooks the
- * awaited `agent/pre-step` waterfall with `prepend: true`, so it runs while the
- * turn is still open (the requirement of `compactRegion`) and before
- * compaction-basic's own pre-step listener. Above a soft fill ratio it prunes,
- * re-measures, and summarizes an older surface range while keeping the official
- * retained tail, so the prune's invalidation is absorbed by the summary rewrite
- * and the next request rebuilds the cache once.
- *
- * Retention follows the built-in policy exactly:
+ * Retention on the 0.3 path follows the built-in policy:
  *   retainTokens = retainRatio * (contextWindow - reservedCompletionTokens)
  * with the ratio read from the live compaction service when available.
  */
@@ -47,6 +40,8 @@ export const DEFAULT_CONFIG = {
   dryRun: false,
   /** Append decisions to ~/.dsh/dsh-compact-turnend.log. */
   debug: false,
+  /** Compaction API generation: auto, 0.3, or 0.4. */
+  compat: 'auto',
 }
 
 export function normalizeConfig(raw) {
@@ -70,6 +65,9 @@ export function normalizeConfig(raw) {
   }
   if (typeof raw.dryRun === 'boolean') config.dryRun = raw.dryRun
   if (typeof raw.debug === 'boolean') config.debug = raw.debug
+  if (raw.compat === 'auto' || raw.compat === '0.3' || raw.compat === '0.4') {
+    config.compat = raw.compat
+  }
   return config
 }
 
@@ -97,6 +95,102 @@ export function shouldCompact(input) {
   if (input.contextWindow <= 0) return false
   if (input.pressureTokens < (input.minTotalTokens || 0)) return false
   return input.pressureTokens / input.contextWindow >= input.ratio
+}
+
+/**
+ * Pick the compaction API generation. 0.4 carries the checkpoint fields
+ * (`retainTail` / `quoteTokens`) on the live compaction config; 0.3 does not.
+ */
+export function selectCompat(configured, compactionConfig) {
+  if (configured === '0.3' || configured === '0.4') return configured
+  if (compactionConfig && typeof compactionConfig === 'object'
+    && ('retainTail' in compactionConfig || 'quoteTokens' in compactionConfig)) {
+    return '0.4'
+  }
+  return '0.3'
+}
+
+export function createGuardState() {
+  return {
+    compactionActive: false,
+    pluginCompacting: false,
+    officialAttemptedThisTurn: false,
+    officialFailedThisTurn: false,
+    pluginAttemptedThisTurn: false,
+    pendingTaskEnd: false,
+    pendingTurn: null,
+    lastTurnStoppingTurn: null,
+    cooldownUntil: 0,
+  }
+}
+
+export function canAttempt(state, input) {
+  if (!state || !input || !input.enabled) return false
+  if (input.isSubagent) return false
+  if (state.compactionActive || state.officialAttemptedThisTurn || state.pluginAttemptedThisTurn) return false
+  if (!Number.isFinite(input.now) || state.cooldownUntil > input.now) return false
+  return shouldCompact({
+    enabled: true,
+    pressureTokens: input.pressureTokens,
+    contextWindow: input.contextWindow,
+    minTotalTokens: input.minTotalTokens,
+    ratio: input.ratio,
+  })
+}
+
+/**
+ * Decide what a turn-stopping event should do: nothing, mark a pending
+ * turn-end (0.4), or compact now (0.3). The event can fire more than once
+ * for one turn; only the first decision for that turn is used.
+ */
+export function planTurnEnd(state, turn, input) {
+  if (!state || !input || !Number.isFinite(turn)) return 'none'
+  if (state.lastTurnStoppingTurn === turn) return 'none'
+  state.lastTurnStoppingTurn = turn
+  if (!canAttempt(state, input)) return 'none'
+  if (input.compat === '0.4') {
+    state.pendingTaskEnd = true
+    state.pendingTurn = turn
+    return 'pending'
+  }
+  return 'compact'
+}
+
+export function consumePendingTurn(state) {
+  if (!state || !state.pendingTaskEnd) return null
+  const turn = state.pendingTurn
+  state.pendingTaskEnd = false
+  state.pendingTurn = null
+  return turn
+}
+
+export function reduceGuardEvent(state, event) {
+  if (!state || !event) return state
+  const data = event.data || {}
+  if (event.type === 'turn/start') {
+    state.officialAttemptedThisTurn = false
+    state.officialFailedThisTurn = false
+    state.pluginAttemptedThisTurn = false
+    state.pendingTaskEnd = false
+    state.pendingTurn = null
+    state.lastTurnStoppingTurn = null
+    return state
+  }
+  if (event.type === 'compaction/start') {
+    state.compactionActive = true
+    if (!state.pluginCompacting && data.turn !== null && data.turn !== undefined) {
+      state.officialAttemptedThisTurn = true
+    }
+    return state
+  }
+  if (event.type === 'compaction/end') {
+    state.compactionActive = false
+    if (!state.pluginCompacting && data.turn !== null && data.turn !== undefined && data.error) {
+      state.officialFailedThisTurn = true
+    }
+    return state
+  }
+  return state
 }
 
 /**
@@ -266,13 +360,46 @@ async function compactTurnend(ctx, agent, config, signal, pressure) {
   logLine(config, `gave up ${session.id}`)
 }
 
+async function compactNowTurnend(ctx, agent, config, signal, pressure) {
+  const compaction = ctx.agentPresets.serviceFor(agent, 'compaction')
+  if (!compaction || typeof compaction.compactNow !== 'function') {
+    logLine(config, 'skip: compactNow unavailable')
+    return
+  }
+  const session = agent.session
+  const fill = pressure && Number.isFinite(pressure.contextWindow) && pressure.contextWindow > 0
+    ? (pressure.pressureTokens / pressure.contextWindow).toFixed(3)
+    : '?'
+  logLine(config, `compactNow begin ${session && session.id} fill=${fill}`)
+  if (config.dryRun) {
+    logLine(config, 'dry-run: not compacting')
+    return
+  }
+  const result = await compaction.compactNow(agent, signal)
+  logLine(config, `compactNow ok ${session && session.id} result=${result ? 'yes' : 'null'}`)
+}
+
 export function apply(ctx, rawConfig) {
   const config = normalizeConfig(rawConfig)
   if (!config.enabled) return
 
   const subagentSessions = new Set()
-  const locks = new Set()
-  const cooldownUntil = new Map()
+  const sessionStates = new Map()
+  const pendingSignals = new Map()
+
+  function stateFor(sessionId) {
+    let state = sessionStates.get(sessionId)
+    if (!state) {
+      state = createGuardState()
+      sessionStates.set(sessionId, state)
+    }
+    return state
+  }
+
+  function dropSession(sessionId) {
+    sessionStates.delete(sessionId)
+    pendingSignals.delete(sessionId)
+  }
 
   ctx.on('subagent/start', (info) => {
     if (info && info.id) subagentSessions.add(info.id)
@@ -283,47 +410,168 @@ export function apply(ctx, rawConfig) {
   ctx.on('session/disposed', (session) => {
     if (session && session.id) {
       subagentSessions.delete(session.id)
-      cooldownUntil.delete(session.id)
+      dropSession(session.id)
     }
   })
   ctx.on('session/event', (session, event) => {
     if (!session || !session.id || !event) return
-    if (event.type === 'compaction/start') locks.add(session.id)
-    if (event.type === 'compaction/end') locks.delete(session.id)
+    reduceGuardEvent(stateFor(session.id), event)
+    if (event.type === 'turn/start') pendingSignals.delete(session.id)
   })
 
-  const handler = async ({ agent, signal }, next) => {
-    if (agent && !signal.aborted && !subagentSessions.has(agent.id)) {
-      try {
-        const session = agent.session
-        if (!locks.has(session.id)) {
-          let pressure = measurePressure(ctx, session)
-          if (!pressure) pressure = await fallbackPressure(ctx, session)
-          if (pressure && shouldCompact({
-            enabled: config.enabled,
-            pressureTokens: pressure.pressureTokens,
-            contextWindow: pressure.contextWindow,
-            minTotalTokens: config.minTotalTokens,
-            ratio: config.triggerRatio,
-          })) {
-            const now = Date.now()
-            if ((cooldownUntil.get(session.id) || 0) <= now) {
-              cooldownUntil.set(session.id, now + config.cooldownMs)
-              await compactTurnend(ctx, agent, config, signal, pressure)
-            }
-          }
-        }
-      } catch (error) {
-        logLine(config, `pre-step failed: ${error && error.message}`)
+  async function readPressure(session) {
+    let pressure = measurePressure(ctx, session)
+    if (!pressure) pressure = await fallbackPressure(ctx, session)
+    return pressure
+  }
+
+  function fillOf(pressure) {
+    return pressure && Number.isFinite(pressure.contextWindow) && pressure.contextWindow > 0
+      ? (pressure.pressureTokens / pressure.contextWindow).toFixed(3)
+      : '?'
+  }
+
+  const onTurnStopping = async (payload) => {
+    try {
+      const agent = payload && payload.agent
+      const signal = payload && payload.signal
+      const session = agent && agent.session
+      if (!agent || !session || !session.id) return
+      if (signal && signal.aborted) return
+      if (subagentSessions.has(agent.id)) return
+      const state = stateFor(session.id)
+      const compaction = ctx.agentPresets.serviceFor(agent, 'compaction')
+      if (!compaction) {
+        logLine(config, 'skip: compaction service unavailable')
+        return
       }
+      const compat = selectCompat(config.compat, compaction.config)
+      if (compat === '0.4' && typeof compaction.compactNow !== 'function') {
+        logLine(config, 'skip: compactNow unavailable')
+        return
+      }
+      const pressure = await readPressure(session)
+      if (!pressure) {
+        logLine(config, 'skip: no pressure')
+        return
+      }
+      const now = Date.now()
+      const action = planTurnEnd(state, payload.turn, {
+        enabled: config.enabled,
+        isSubagent: subagentSessions.has(agent.id),
+        compat,
+        pressureTokens: pressure.pressureTokens,
+        contextWindow: pressure.contextWindow,
+        minTotalTokens: config.minTotalTokens,
+        ratio: config.triggerRatio,
+        now,
+      })
+      if (action === 'none') return
+      if (action === 'pending') {
+        pendingSignals.set(session.id, { signal, pressure })
+        logLine(config, `pending turn=${payload.turn} fill=${fillOf(pressure)}`)
+        return
+      }
+      state.cooldownUntil = now + config.cooldownMs
+      state.pluginAttemptedThisTurn = true
+      state.pluginCompacting = true
+      try {
+        await compactTurnend(ctx, agent, config, signal, pressure)
+      } finally {
+        state.pluginCompacting = false
+      }
+    } catch (error) {
+      logLine(config, `turn-stopping failed: ${error && error.message}`)
     }
-    return next()
   }
-  try {
-    ctx.on('agent/pre-step', handler, { prepend: true })
-  } catch {
-    ctx.on('agent/pre-step', handler)
+
+  const onStatus = async (payload) => {
+    try {
+      const agent = payload && payload.agent
+      const session = agent && agent.session
+      if (!agent || !session || !session.id) return
+      if (!payload || payload.status !== 'idle') return
+      if (subagentSessions.has(agent.id)) return
+      const state = stateFor(session.id)
+      const pendingTurn = consumePendingTurn(state)
+      const pending = pendingSignals.get(session.id)
+      pendingSignals.delete(session.id)
+      if (pendingTurn === null) return
+      const pendingSignal = pending && pending.signal
+      if (pendingSignal && pendingSignal.aborted) {
+        logLine(config, `turn-end skip: signal aborted turn=${pendingTurn}`)
+        return
+      }
+      const compaction = ctx.agentPresets.serviceFor(agent, 'compaction')
+      if (!compaction) {
+        logLine(config, 'turn-end skip: compaction service unavailable')
+        return
+      }
+      const compat = selectCompat(config.compat, compaction.config)
+      if (compat !== '0.4') {
+        logLine(config, `turn-end skip: compat=${compat}`)
+        return
+      }
+      if (typeof compaction.compactNow !== 'function') {
+        logLine(config, 'turn-end skip: compactNow unavailable')
+        return
+      }
+      // `agent/status` is an emit, not awaited. Measure synchronously and call
+      // compactNow without an intervening await so its maintenance lock starts
+      // before the next user message can enter the agent.
+      const pressure = measurePressure(ctx, session) || (pending && pending.pressure)
+      if (!pressure) {
+        logLine(config, 'turn-end skip: no pressure')
+        return
+      }
+      const now = Date.now()
+      if (!canAttempt(state, {
+        enabled: config.enabled,
+        isSubagent: false,
+        pressureTokens: pressure.pressureTokens,
+        contextWindow: pressure.contextWindow,
+        minTotalTokens: config.minTotalTokens,
+        ratio: config.triggerRatio,
+        now,
+      })) {
+        logLine(config, `turn-end skip: guard turn=${pendingTurn}`)
+        return
+      }
+      state.cooldownUntil = now + config.cooldownMs
+      state.pluginAttemptedThisTurn = true
+      state.pluginCompacting = true
+      try {
+        await compactNowTurnend(
+          ctx,
+          agent,
+          config,
+          pendingSignal || new AbortController().signal,
+          pressure,
+        )
+      } finally {
+        state.pluginCompacting = false
+      }
+    } catch (error) {
+      logLine(config, `status idle failed: ${error && error.message}`)
+    }
   }
+
+  ctx.on('agent/turn-stopping', onTurnStopping)
+  ctx.on('agent/status', onStatus)
 }
 
-export default { name, inject, apply, normalizeConfig, computeRetainTokens, shouldCompact, proposeRange }
+export default {
+  name,
+  inject,
+  apply,
+  normalizeConfig,
+  computeRetainTokens,
+  shouldCompact,
+  proposeRange,
+  selectCompat,
+  createGuardState,
+  canAttempt,
+  planTurnEnd,
+  consumePendingTurn,
+  reduceGuardEvent,
+}

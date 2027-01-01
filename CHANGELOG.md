@@ -1,5 +1,13 @@
 # Changelog
 
+## 未发布
+
+- **触发改为 turn-end**：不再挂钩 `agent/pre-step`；0.3 在 `agent/turn-stopping` 用剪枝+摘要，0.4 在 `turn-stopping` 记 pending、`agent/status idle` 后调用官方 `compactNow`。
+- **守卫**：per-session 的进行中压缩、官方本回合尝试（成功或失败）、插件本回合尝试、每回合只决策一次、子代理跳过、冷却；手动 `/compact` 的 `turn === null` 不记作官方尝试。
+- **配置**：新增 `compat`（`auto`/`0.3`/`0.4`）；`retainRatio`/`retainTokens` 标为 0.3 专用。
+- **验证**：`selftest.mjs` 增至 16 条；mock handler 流程通过；0.3 真实回合回归与 0.4 实测待做。
+- 未升版本、未打 tag；发版另按 `land -Release`。
+
 ## v0.2.0（2026-12-29）
 
 - **全量改名 `dsh-compact-turnend`。** 仓库 `qcy-good/dsh-compact-once` → `qcy-good/dsh-compact-turnend`（旧地址 301）、本地目录、`package.json` 的 `name`/三处仓库地址、加载 id（`cordis.patch.yml`）、`index.js` 的 `name`/日志文件、README、PUBLISHING、市场条目文件名与 url，全部同步。

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Compact once",
-    "description": "Prunes tool results and summarizes older history in one pre-step transaction, avoiding the separate prune cache rebuild. Production run: 635,892 -> 171,318 tokens; combined test: 441,918 -> 226,498."
+    "title": "Compact at turn end",
+    "description": "Defers compaction to the end of a DSH turn: 0.3 prunes and summarizes at turn stop; 0.4 calls the official compactNow once the agent is idle. Supports guards, dryRun/debug and compat."
   }
 }

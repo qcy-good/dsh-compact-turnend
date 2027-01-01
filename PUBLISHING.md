@@ -13,17 +13,15 @@
 | 市场条目 | `data/plugins/qcy-good__dsh-compact-turnend.yml`（category `usage`），镜像在 `market/` |
 | 收录 PR | 原条目 `#22598`（**已合并**，2026-12-19 07:00 +08）；改名 PR `#27939`（2026-12-29 提交，待合并；`dsh-compact-once` → `dsh-compact-turnend`） |
 | repo-age 窗口 | 建仓 2026-12-12 05:40 +08；最早可提 2026-12-13 07:40 +08（26h 缓冲）；本 PR 在 14h 时提，早于窗口 |
-| 版本说明 | GitHub Release 跟随 `package.json` 的 `version`；当前 v0.2.0（改名版，tag/Release 已建） |
+| 版本说明 | GitHub Release 跟随 `package.json` 的 `version`；当前 v0.2.0（改名版，tag/Release 已建）；turn-end 代码已落地、未发布（CHANGELOG「未发布」） |
 | 市场可见性 | 旧条目 `dsh-compact-once` 已上架（PR #22598）；改名 PR `#27939` 合并后新条目 `dsh-compact-turnend` 生效，旧详情页/旧 URL 301。本机市场 UI 受 China 区域 npm 目录包（`dsh-plugin-catalog`）日更影响，可能滞后约 1 天（见容器 `doc-container/容器坑.md`） |
 | npm | 不发布 |
 
 ## 二、卖点（写进市场条目的口径）
 
-- 剪枝+摘要一次事务，只付一次缓存重建，而不是内置路径的两次失效；
-- 生产实测（0.6）：635,892 → 171,318 tokens；同次 14 条 prune 遮挡 79,152，summary 遮挡 354,635/410；
-- 组合实测（强制 0.1）：441,918 → 226,498 tokens；
-- 保留口径与内置一致（16% → 126,812），抢在内置 727,040 之前触发；
-- `dryRun`/`debug` 可观测，失败不影响 Host。
+- 压缩推迟到 turn 结束：0.3 在回合收尾用剪枝+摘要一次事务，0.4 在 idle 时调用官方 `compactNow`；0.3 的 0.2.0 生产实测（635,892 → 171,318；强制 0.1：441,918 → 226,498）仍代表 0.3 路径；
+- 守卫生效，不重复压；`dryRun`/`debug` 可观测，失败不影响 Host；
+- turn-end 版本发布前需补 0.3 真实回归，0.4 需在 0.4 环境实测。
 
 ## 三、发一版摘要
 
