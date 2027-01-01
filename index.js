@@ -437,8 +437,14 @@ export function apply(ctx, rawConfig) {
       const signal = payload && payload.signal
       const session = agent && agent.session
       if (!agent || !session || !session.id) return
-      if (signal && signal.aborted) return
-      if (subagentSessions.has(agent.id)) return
+      if (signal && signal.aborted) {
+        logLine(config, `skip: aborted turn=${payload.turn}`)
+        return
+      }
+      if (subagentSessions.has(agent.id)) {
+        logLine(config, `skip: subagent turn=${payload.turn}`)
+        return
+      }
       const state = stateFor(session.id)
       const compaction = ctx.agentPresets.serviceFor(agent, 'compaction')
       if (!compaction) {
@@ -466,7 +472,15 @@ export function apply(ctx, rawConfig) {
         ratio: config.triggerRatio,
         now,
       })
-      if (action === 'none') return
+      if (action === 'none') {
+        logLine(
+          config,
+          `skip: guard turn=${payload.turn} fill=${fillOf(pressure)} compat=${compat}`
+          + ` official=${state.officialAttemptedThisTurn} active=${state.compactionActive}`
+          + ` plugin=${state.pluginAttemptedThisTurn} cooldown=${state.cooldownUntil > now}`,
+        )
+        return
+      }
       if (action === 'pending') {
         pendingSignals.set(session.id, { signal, pressure })
         logLine(config, `pending turn=${payload.turn} fill=${fillOf(pressure)}`)
