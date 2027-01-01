@@ -1,6 +1,6 @@
 {
   "name": "dsh-compact-turnend",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "description": "把上下文压缩推迟到 DSH turn 结束：0.3 在回合收尾用剪枝+摘要一次事务，0.4 在 idle 时调用官方 compactNow；支持守卫、dryRun/debug 与 compat。",
   "keywords": [
