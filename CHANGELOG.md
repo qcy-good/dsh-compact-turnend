@@ -5,7 +5,7 @@
 - **触发改为 turn-end**：不再挂钩 `agent/pre-step`；0.3 在 `agent/turn-stopping` 用剪枝+摘要，0.4 在 `turn-stopping` 记 pending、`agent/status idle` 后调用官方 `compactNow`。
 - **守卫**：per-session 的进行中压缩、官方本回合尝试（成功或失败）、插件本回合尝试、每回合只决策一次、子代理跳过、冷却；手动 `/compact` 的 `turn === null` 不记作官方尝试。
 - **配置**：新增 `compat`（`auto`/`0.3`/`0.4`）；`retainRatio`/`retainTokens` 标为 0.3 专用。
-- **验证**：`selftest.mjs` 增至 16 条；mock handler 流程通过；0.3 在 0.3.0-rc.5 实测（临时 `triggerRatio: 0.2`）：turn-end 触发剪枝+摘要成功（339,713 → 172,997 tokens，turn 327，`fill=0.250`）；0.4 未安装、未实测。
+- **验证**：`selftest.mjs` 16 条全绿；0.3 在 0.3.0-rc.5 实测（临时 `triggerRatio: 0.2`）：turn-end 触发剪枝+摘要成功（339,713 → 172,997 tokens，turn 327，`fill=0.250`），并实测 `dryRun`、子代理跳过、中止回合、手动 `/compact` 守卫；0.4 在 0.4.0-rc.2 实测（临时 `triggerRatio: 0.1`）：turn 346 `pending` → idle `compactNow` 成功（`fill=0.318`，258,349 tokens / 224 seq，官方检查点 + `<recent-messages>` 引用，无剪枝）。
 - 未升版本、未打 tag；发版另按 `land -Release`。
 
 ## v0.2.0（2026-12-29）

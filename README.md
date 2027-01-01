@@ -50,7 +50,7 @@
 - 所有失败只记录日志，不向 Host 抛错；
 - 0.3 的 `agent/turn-stopping` 会阻塞 turn 关闭；0.4 的 idle `compactNow` 会阻塞下一回合入场——等待从“任务中途”挪到“任务收尾/下一次入场”，不是消除压缩耗时；
 - 98 秒延时的根因是摘要沿用路由的 `reasoningEffort`，本插件不解决；
-- 0.4 路径按官方 `compactNow` API 实现，需要在 0.4 环境验证后再发布；
+- 0.4 路径按官方 `compactNow` API 实现，已在 0.4.0-rc.2 实测通过（turn 346）；
 - 官方压缩失败若没有 `compaction/end`，压缩锁可能保持，需要查看日志并人工/会话恢复。
 
 ## 安装
