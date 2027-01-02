@@ -11,10 +11,10 @@
 | 安装串（对外） | `dsh plugin --profile web add github:qcy-good/dsh-compact-turnend` |
 | 仓库 topic | `dsh-plugin`、`deepseek-harness` |
 | 市场条目 | `data/plugins/qcy-good__dsh-compact-turnend.yml`（category `usage`），镜像在 `market/` |
-| 收录 PR | 原条目 `#22598`（**已合并**，2026-12-19 07:00 +08）；改名 PR `#27939`（**已合并**，2026-12-29 19:54 UTC；`dsh-compact-once` → `dsh-compact-turnend`）；描述更新 PR `#28933`（2027-01-01 提交，待合并） |
+| 收录 PR | 原条目 `#22598`（**已合并**，2026-12-19 07:00 +08）；改名 PR `#27939`（**已合并**，2026-12-29 19:54 UTC；`dsh-compact-once` → `dsh-compact-turnend`）；描述更新 PR `#28933`（**已合并**，2027-01-01 16:27 UTC，即 2027-01-02 00:27 +08） |
 | repo-age 窗口 | 建仓 2026-12-12 05:40 +08；最早可提 2026-12-13 07:40 +08（26h 缓冲）；本 PR 在 14h 时提，早于窗口 |
-| 版本说明 | GitHub Release 跟随 `package.json` 的 `version`；当前 v0.3.0（turn-end：0.3 回合末剪枝+摘要、0.4 idle `compactNow`；tag/Release 已建）；v0.2.0 为改名版 |
-| 市场可见性 | 新条目 `dsh-compact-turnend` 已随改名 PR `#27939` 生效（旧 URL 301）；条目描述仍是 0.2.0 pre-step 口径，描述更新 PR `#28933` 待合并。本机市场 UI 受 China 区域 npm 目录包（`dsh-plugin-catalog`）日更影响，可能滞后约 1 天（见容器 `doc-container/容器坑.md`） |
+| 版本说明 | GitHub Release 跟随 `package.json` 的 `version`；当前 v0.3.1（无运行代码变更：把 v0.3.0 发布后补的 selftest #17 与文档回写收口；tag/Release 已建）；v0.3.0 为 turn-end 首版（0.3 回合末剪枝+摘要、0.4 idle `compactNow`）；v0.2.0 为改名版 |
+| 市场可见性 | 新条目 `dsh-compact-turnend` 已随改名 PR `#27939` 生效（旧 URL 301）；条目描述已随 PR `#28933` 更新为 0.3/0.4 口径（上游 YAML 与本地 `market/` 镜像一致）。本机市场 UI 受 China 区域 npm 目录包（`dsh-plugin-catalog`）日更影响，可能滞后约 1 天（见容器 `doc-container/容器坑.md`） |
 | npm | 不发布 |
 
 ## 二、卖点（写进市场条目的口径）
@@ -41,7 +41,7 @@
 - 原条目 `#22598` 已合并（2026-12-19 07:00 +08）；改名 PR `#27939` 已合并（2026-12-29 19:54 UTC），新条目 `dsh-compact-turnend` 生效、旧条目 301。
 - 下次新插件按 `..\doc-container\发版与市场.md` 第 3.0/10.0 节排期：决定上架当天建公开仓，`created_at` 满 26 小时后再提 PR，首轮即绿，不依赖 `regate`。
 - 图标/截图可选，补的时候市场 tile 用 `icon:`，必须是 GitHub 托管的 png/jpg/webp，不收 svg。
-- turn-end 已发 v0.3.0；市场条目的 `description` 仍是 0.2.0 的 pre-step 口径，描述更新 PR `#28933`（2027-01-01 提交，待合并）；合并后市场目录最长 24 小时生效。
+- turn-end 已发 v0.3.1（v0.3.0 为 turn-end 首版）；市场条目的 `description` 已随 PR `#28933` 合并更新为 0.3/0.4 口径（2027-01-01 16:27 UTC 合并；上游 YAML 与本地镜像一致）；市场目录最长 24 小时生效。
 
 ## 六、旧名迁移
 
